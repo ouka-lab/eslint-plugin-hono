@@ -78,6 +78,17 @@ ruleTester.run('max-lines-in-handler', maxLinesInHandler as unknown as import('e
       `,
       options: [{ max: 4, skipComments: true }],
     },
+    // Several comments on one line, with no code, are a comment-only line
+    {
+      code: `
+        app.get('/', (c) => {
+          /* first */ /* second */
+          // third
+          a();
+        });
+      `,
+      options: [{ max: 3, skipComments: true }],
+    },
     // Both options together
     {
       code: `
@@ -93,6 +104,17 @@ ruleTester.run('max-lines-in-handler', maxLinesInHandler as unknown as import('e
     `app.get('/', defineHandler(${handlerOf(40)}));`,
   ],
   invalid: [
+    // Callbacks inside a computed path or method list do not hide the handler
+    {
+      code: `app.get('/report'.replace(/report/, () => 'summary'), ${handlerOf(4)});`,
+      options: [{ max: 3 }],
+      errors: [{ messageId: 'tooManyLines' }],
+    },
+    {
+      code: `app.on(['GET', 'POST'].filter((m) => enabled(m)), '/x', ${handlerOf(4)});`,
+      options: [{ max: 3 }],
+      errors: [{ messageId: 'tooManyLines' }],
+    },
     // Over the default limit
     {
       code: `app.get('/', ${handlerOf(41)});`,
@@ -140,6 +162,18 @@ ruleTester.run('max-lines-in-handler', maxLinesInHandler as unknown as import('e
       `,
       options: [{ max: 4, skipComments: true }],
       errors: [{ messageId: 'tooManyLines', data: { count: 5, max: 4 } }],
+    },
+    // Comments beside code do not make the line comment-only
+    {
+      code: `
+        app.get('/', (c) => {
+          /* first */ a(); /* second */
+          /* third */ /* fourth */
+          b();
+        });
+      `,
+      options: [{ max: 3, skipComments: true }],
+      errors: [{ messageId: 'tooManyLines', data: { count: 4, max: 3 } }],
     },
     // Multi-line block comments are skipped as a whole
     {

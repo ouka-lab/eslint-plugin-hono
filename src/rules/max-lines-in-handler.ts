@@ -57,22 +57,27 @@ export const maxLinesInHandler = createRule<Options, MessageIds>({
     const handlers = new Set<FunctionNode>();
 
     /**
-     * 1-based numbers of the lines that hold nothing but comments. A line
-     * that mixes code and a comment is code, so it is not in this set.
+     * 1-based numbers of the lines that hold nothing but comments. Every
+     * comment is blanked out of the line first, so a line is only comment-only
+     * when no code is left once all of its comments are accounted for
+     * (`/* a *\/ /* b *\/` is; `a(); // b` and `/* a *\/ b();` are not).
      */
     function getCommentOnlyLines(): Set<number> {
-      const lines = new Set<number>();
+      /** Per touched line, the characters not covered by any comment. */
+      const remaining = new Map<number, string[]>();
       for (const comment of sourceCode.getAllComments()) {
         const { start, end } = comment.loc;
-        // Lines strictly inside a block comment hold only comment text.
-        for (let line = start.line + 1; line < end.line; line++) lines.add(line);
-        const before = sourceCode.lines[start.line - 1].slice(0, start.column);
-        const after = sourceCode.lines[end.line - 1].slice(end.column);
-        if (before.trim() === '' && start.line !== end.line) lines.add(start.line);
-        if (after.trim() === '' && start.line !== end.line) lines.add(end.line);
-        if (start.line === end.line && before.trim() === '' && after.trim() === '') {
-          lines.add(start.line);
+        for (let line = start.line; line <= end.line; line++) {
+          const chars = remaining.get(line) ?? [...sourceCode.lines[line - 1]];
+          const from = line === start.line ? start.column : 0;
+          const to = line === end.line ? end.column : chars.length;
+          for (let column = from; column < to; column++) chars[column] = ' ';
+          remaining.set(line, chars);
         }
+      }
+      const lines = new Set<number>();
+      for (const [line, chars] of remaining) {
+        if (chars.join('').trim() === '') lines.add(line);
       }
       return lines;
     }

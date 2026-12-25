@@ -55,21 +55,30 @@ export function createHandlerResolver(sourceCode: Readonly<TSESLint.SourceCode>)
     return null;
   }
 
+  /** The function an argument is, inline or by name, without looking inside calls. */
+  function toFunction(arg: TSESTree.Node): FunctionNode | null {
+    if (isFunctionNode(arg)) return arg;
+    if (arg.type === 'Identifier') return resolveIdentifier(arg);
+    return null;
+  }
+
   /**
-   * The functions an argument stands for, inline or by name.
+   * The functions behind an argument that is already known to sit in a
+   * handler position, inline or by name.
    *
    * A call is looked through, so handlers wrapped by a helper are found too:
    * `defineHandler((c) => …)` and the curried
    * `defineHandler({ query })((c, input) => …)` both yield the inner function.
    * Only the function arguments of the call are taken; options objects and
    * the curried factory's own arguments are left alone.
+   *
+   * This must only run on handler-position arguments. Path and method
+   * arguments are told apart with `toFunction`, which never looks inside a
+   * call: `'/a'.replace(/a/, () => 'b')` is a path, not a wrapped handler.
    */
   function toHandlers(arg: TSESTree.Node): FunctionNode[] {
-    if (isFunctionNode(arg)) return [arg];
-    if (arg.type === 'Identifier') {
-      const resolved = resolveIdentifier(arg);
-      return resolved ? [resolved] : [];
-    }
+    const fn = toFunction(arg);
+    if (fn) return [fn];
     if (arg.type === 'CallExpression') {
       return arg.arguments.flatMap(toHandlers);
     }
@@ -101,7 +110,7 @@ export function createHandlerResolver(sourceCode: Readonly<TSESLint.SourceCode>)
     }
     const args = node.arguments;
     const isHandler = (arg: TSESTree.CallExpressionArgument) =>
-      toHandlers(arg).length > 0;
+      toFunction(arg) !== null;
 
     if (callee.property.name === 'on') {
       if (args.length < 3 || isHandler(args[0]) || isHandler(args[1])) {
