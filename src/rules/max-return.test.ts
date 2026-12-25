@@ -109,6 +109,48 @@ ruleTester.run('max-return', maxReturn as unknown as import('eslint').Rule.RuleM
     },
   ],
   invalid: [
+    // Callbacks inside a computed path or method list do not hide the handler
+    {
+      code: `
+        app.get('/report'.replace(/report/, () => 'summary'), (c) => {
+          if (a) return c.text('a');
+          return c.text('b');
+        });
+      `,
+      options: [{ max: 1 }],
+      errors: [{ messageId: 'tooManyReturns', line: 2 }],
+    },
+    {
+      code: `
+        app.on(['GET', 'POST'].filter((m) => enabled(m)), '/x', (c) => {
+          if (a) return c.text('a');
+          return c.text('b');
+        });
+      `,
+      options: [{ max: 1 }],
+      errors: [{ messageId: 'tooManyReturns', line: 2 }],
+    },
+    // Handler wrapped by a helper, plain and curried
+    {
+      code: `
+        app.get('/a', defineHandler((c) => {
+          if (a) return c.text('a');
+          return c.text('b');
+        }));
+      `,
+      options: [{ max: 1 }],
+      errors: [{ messageId: 'tooManyReturns', line: 2 }],
+    },
+    {
+      code: `
+        app.get('/a', defineHandler({ query })(async (c, input) => {
+          if (a) return c.text('a');
+          return c.text('b');
+        }));
+      `,
+      options: [{ max: 1 }],
+      errors: [{ messageId: 'tooManyReturns', line: 2 }],
+    },
     // Over the default limit
     {
       code: `
