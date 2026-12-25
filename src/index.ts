@@ -15,6 +15,7 @@ import { validRoutePath } from './rules/valid-route-path';
 import { maxPathNameLength } from './rules/max-path-name-length';
 import { basepathVariableName } from './rules/basepath-variable-name';
 import { honoInstanceName } from './rules/hono-instance-name';
+import { maxChain } from './rules/max-chain';
 
 const rules = {
   'route-grouping': routeGrouping,
@@ -32,6 +33,7 @@ const rules = {
   'max-path-name-length': maxPathNameLength,
   'basepath-variable-name': basepathVariableName,
   'hono-instance-name': honoInstanceName,
+  'max-chain': maxChain,
 };
 
 const withPrefix = <R extends Linter.RulesRecord>(rules: R) =>
@@ -75,6 +77,7 @@ const allRules = {
   'max-path-name-length': 'warn',
   'basepath-variable-name': 'warn',
   'hono-instance-name': 'warn',
+  'max-chain': 'warn',
 } as const satisfies Linter.RulesRecord;
 
 const plugin = {
