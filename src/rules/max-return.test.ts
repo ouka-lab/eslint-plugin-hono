@@ -109,6 +109,27 @@ ruleTester.run('max-return', maxReturn as unknown as import('eslint').Rule.RuleM
     },
   ],
   invalid: [
+    // Handler wrapped by a helper, plain and curried
+    {
+      code: `
+        app.get('/a', defineHandler((c) => {
+          if (a) return c.text('a');
+          return c.text('b');
+        }));
+      `,
+      options: [{ max: 1 }],
+      errors: [{ messageId: 'tooManyReturns', line: 2 }],
+    },
+    {
+      code: `
+        app.get('/a', defineHandler({ query })(async (c, input) => {
+          if (a) return c.text('a');
+          return c.text('b');
+        }));
+      `,
+      options: [{ max: 1 }],
+      errors: [{ messageId: 'tooManyReturns', line: 2 }],
+    },
     // Over the default limit
     {
       code: `

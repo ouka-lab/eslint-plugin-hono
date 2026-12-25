@@ -93,6 +93,7 @@ Each rule links to its own documentation page.
 | [basepath-variable-name](https://github.com/ouka-lab/eslint-plugin-hono/blob/master/docs/rules/basepath-variable-name.md) | Enforce that a variable holding a `basePath()` instance is named after its base path | | ⚠️ warn | 🔧 |
 | [hono-instance-name](https://github.com/ouka-lab/eslint-plugin-hono/blob/master/docs/rules/hono-instance-name.md) | Enforce a required prefix and/or suffix (`prefixes`, `suffixes`) on variables holding a `new Hono()` instance; `basePath()` instances are left to `basepath-variable-name` | | ⚠️ warn | |
 | [max-chain](https://github.com/ouka-lab/eslint-plugin-hono/blob/master/docs/rules/max-chain.md) | Enforce a maximum number of chained method calls on a single Hono instance | | ⚠️ warn | |
+| [max-lines-in-handler](https://github.com/ouka-lab/eslint-plugin-hono/blob/master/docs/rules/max-lines-in-handler.md) | Enforce a maximum number of lines in a single route handler | | ⚠️ warn | |
 
 `recommended` deliberately contains only the rules that catch real bugs and are safe for any Hono project, plus `max-path-name-length`, whose generous default limit only flags endpoint names that are almost certainly a design smell. Stylistic rules (`route-grouping`, `global-middleware-placement`) and runtime-specific ones (`no-process-env` — `process.env` is perfectly valid on Node.js, Bun and Deno) are left out so that adding this plugin to an existing project does not flood it with errors.
 
