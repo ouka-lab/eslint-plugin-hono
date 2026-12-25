@@ -98,8 +98,31 @@ export const maxChain = createRule<Options, MessageIds>({
     const max = options.max ?? DEFAULT_MAX;
     const sourceCode = context.sourceCode;
 
-    /** Whether an identifier is a `const` bound to `new Hono()` (possibly wrapped). */
-    function isHonoVariable(node: TSESTree.Identifier): boolean {
+    /**
+     * Whether an expression is a Hono instance: `new Hono()`, a `const`
+     * bound to one, or what `basePath()` / an instance method returns from
+     * one. `basePath()` returns a new instance, so it is a root of its own.
+     */
+    function isHonoExpr(expr: TSESTree.Node, depth = 0): boolean {
+      if (depth > 20) return false;
+      const node = unwrap(expr);
+      if (isNewHono(node)) return true;
+      if (node.type === 'Identifier') return isHonoVariable(node, depth + 1);
+      if (
+        node.type === 'CallExpression'
+        && node.callee.type === 'MemberExpression'
+        && !node.callee.computed
+        && node.callee.property.type === 'Identifier'
+        && (node.callee.property.name === 'basePath'
+          || INSTANCE_METHODS.has(node.callee.property.name))
+      ) {
+        return isHonoExpr(node.callee.object, depth + 1);
+      }
+      return false;
+    }
+
+    /** Whether an identifier is a `const` bound to a Hono instance. */
+    function isHonoVariable(node: TSESTree.Identifier, depth = 0): boolean {
       const variable = ASTUtils.findVariable(sourceCode.getScope(node), node);
       if (!variable || variable.defs.length !== 1) return false;
       const def = variable.defs[0];
@@ -107,16 +130,26 @@ export const maxChain = createRule<Options, MessageIds>({
         && def.parent.kind === 'const'
         && def.node.id.type === 'Identifier'
         && def.node.init != null
-        && isNewHono(unwrap(def.node.init));
+        && isHonoExpr(def.node.init, depth);
     }
 
     return {
       CallExpression(node) {
-        // Only the outermost call of a chain; inner calls are counted from there.
-        const parent = node.parent;
+        // Only the outermost call of a chain; inner calls are counted from
+        // there. Climb TypeScript wrappers first: `(chain as Hono).get()`.
+        let top: TSESTree.Node = node;
+        while (
+          top.parent.type === 'TSAsExpression'
+          || top.parent.type === 'TSSatisfiesExpression'
+          || top.parent.type === 'TSNonNullExpression'
+          || top.parent.type === 'TSTypeAssertion'
+        ) {
+          top = top.parent;
+        }
+        const parent = top.parent;
         if (
           parent.type === 'MemberExpression'
-          && unwrap(parent.object) === node
+          && parent.object === top
           && parent.parent.type === 'CallExpression'
           && asInstanceCall(parent.parent)
         ) {
@@ -133,9 +166,9 @@ export const maxChain = createRule<Options, MessageIds>({
         }
         if (calls.length <= max) return;
 
-        const rooted = isNewHono(current)
-          || (current.type === 'Identifier' && isHonoVariable(current));
-        if (!rooted) return;
+        // The walk stops at the first non-instance call, e.g. `basePath()`,
+        // which starts a new instance: only calls after it are counted.
+        if (!isHonoExpr(current)) return;
 
         context.report({
           node: calls[max].callee.property,
