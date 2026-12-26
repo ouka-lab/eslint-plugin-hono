@@ -16,6 +16,6 @@
     "eslint-plugin-hono": "file:..",
     "hono": "^4.13.23",
     "typescript": "^6.0.2",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.76.0"
   }
 }
